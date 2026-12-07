@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tags since v8
       # mkdocstrings reads the source statically, so only the docs group is
       # installed, not the package or mlx.
       - run: uv sync --locked --only-group docs
