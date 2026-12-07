@@ -1,0 +1,30 @@
+# Changelog
+
+## 1.0.0
+
+First release. Built on `mlx-whisper` 0.4.3.
+
+### Added
+
+- **Beam search:** set `beam_size` to decode with beam search at temperature 0. Two
+  implementations, picked with `beam_scorer`:
+    - `"openai"` (default): openai-whisper's decoder, with `patience`
+    - `"tf"`: a port of transformers' `_beam_search` (5.12.1 semantics)
+- **Chunked long-form decoding:** `long_form="chunked"` decodes overlapping windows in batches
+  and joins them where their texts agree. Configured with `chunk_length_s`, `stride_length_s`
+  and `batch_size`.
+- **`early_end_resume_s`:** in sequential mode, resumes decoding after a window ends early,
+  instead of skipping the rest of the window.
+- **`silence_padding`:** pads the last window with log-mel silence, as Hugging Face's feature
+  extractor does, instead of zeros.
+- **`cache_limit_mb`:** limits MLX's buffer cache, 1024 MB by default.
+- **Argument validation:** `transcribe()` checks its arguments and raises before the model is
+  loaded.
+- **`mlx-beamwhisper` CLI:** upstream's flags and output formats, plus the options above.
+- **`mlx-beamwhisper-convert`:** converts Hugging Face (including sharded safetensors) and
+  OpenAI checkpoints to MLX.
+
+### Changed
+
+- **Lower memory use:** the decoder projects cross-attention keys and values once per audio
+  window instead of once per beam.

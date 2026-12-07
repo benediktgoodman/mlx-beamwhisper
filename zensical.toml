@@ -17,6 +17,7 @@ nav = [
   ] },
   { "Command line" = "cli.md" },
   { "API reference" = "reference.md" },
+  { "Changelog" = "changelog.md" },
 ]
 
 [project.theme]
@@ -101,6 +102,7 @@ pymdownx.keys = {}
 pymdownx.magiclink = {}
 pymdownx.mark = {}
 pymdownx.smartsymbols = {}
+pymdownx.snippets.check_paths = true  # changelog.md includes ../CHANGELOG.md
 pymdownx.superfences.custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]
