@@ -42,6 +42,7 @@ dependencies = [
 Documentation = "https://benediktgoodman.github.io/mlx-beamwhisper/"
 Repository = "https://github.com/benediktgoodman/mlx-beamwhisper"
 Issues = "https://github.com/benediktgoodman/mlx-beamwhisper/issues"
+Changelog = "https://benediktgoodman.github.io/mlx-beamwhisper/changelog/"
 
 [project.scripts]
 mlx-beamwhisper = "mlx_beamwhisper.cli:main"
