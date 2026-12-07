@@ -1,6 +1,6 @@
 # mlx-beamwhisper
 
-Speech recognition with Whisper in MLX with functioning beam-search, and multiple beam-scorer algorithms for faster and better long-form transcriptions in languages with a lot of compounding nouns like Norwegian, Swedish, Danish and German. Builds on [`mlx_whisper`](https://github.com/ml-explore/mlx-examples/tree/main/whisper).
+Speech recognition with Whisper in MLX with functioning beam-search, and multiple beam-scorer algorithms for faster and better long-form transcriptions in languages with compounding nouns. Builds on [`mlx_whisper`](https://github.com/ml-explore/mlx-examples/tree/main/whisper).
 
 ### Setup
 
