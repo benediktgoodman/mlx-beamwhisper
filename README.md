@@ -2,6 +2,8 @@
 
 Speech recognition with Whisper in MLX with functioning beam-search, and multiple beam-scorer algorithms for faster and better long-form transcriptions in languages with compounding nouns. Builds on [`mlx_whisper`](https://github.com/ml-explore/mlx-examples/tree/main/whisper).
 
+**Documentation: <https://benediktgoodman.github.io/mlx-beamwhisper/>**
+
 ### Setup
 
 Install [`ffmpeg`](https://ffmpeg.org/) and make sure the `ffmpeg` command is in
