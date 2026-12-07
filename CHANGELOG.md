@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0
+## 1.0.1
 
-First release. Built on `mlx-whisper` 0.4.3.
+First release on PyPI. Built on `mlx-whisper` 0.4.3.
 
 ### Added
 
