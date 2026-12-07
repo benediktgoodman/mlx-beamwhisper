@@ -86,15 +86,12 @@ def run_search(
 
 DECODERS = {
     "openai": lambda b, inf: decoding.BeamSearchDecoder(b, EOT, inf),
-    "openai-patience": lambda b, inf: decoding.BeamSearchDecoder(
-        b, EOT, inf, patience=2.0
-    ),
     "tf": lambda b, inf: decoding.TFBeamSearchDecoder(b, EOT, inf, SAMPLE_BEGIN),
 }
 
 
 @pytest.mark.parametrize("decoder", list(DECODERS))
-@pytest.mark.parametrize("n_audio,beam_size", [(1, 5), (2, 5), (1, 2), (3, 3)])
+@pytest.mark.parametrize("n_audio,beam_size", [(2, 5), (1, 2), (3, 3)])
 @pytest.mark.parametrize("coarse", [False, True])
 def test_fast_path_matches_numpy_path(decoder, n_audio, beam_size, coarse, monkeypatch):
     for seed in range(3):

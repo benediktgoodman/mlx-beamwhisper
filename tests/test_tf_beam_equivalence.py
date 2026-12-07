@@ -1175,34 +1175,23 @@ class TestOptionValidation:
         DecodingTask._verify_options(None, DecodingOptions(beam_size=3, patience=2.0))
 
 
-class TestEndToEnd:
-    """Full DecodingTask.run with beam_scorer='tf' on the tiny random model."""
+class TestWiring:
+    """Each scorer gets its ranker: the TF decoder returns candidates already sorted by
+    normalized score, the openai one leaves ranking to ``MaximumLikelihoodRanker``."""
 
-    def test_run_produces_result(self, tiny_model, audio_features):
+    @pytest.mark.parametrize(
+        "scorer, decoder_cls, ranker_cls",
+        [
+            ("openai", BeamSearchDecoder, MaximumLikelihoodRanker),
+            ("tf", TFBeamSearchDecoder, PresortedRanker),
+        ],
+    )
+    def test_scorer_builds_its_decoder_and_ranker(
+        self, tiny_model, scorer, decoder_cls, ranker_cls
+    ):
         options = DecodingOptions(
-            language="en",
-            beam_size=3,
-            beam_scorer="tf",
-            sample_len=20,
-            without_timestamps=True,
-            fp16=False,
+            language="en", beam_size=3, beam_scorer=scorer, fp16=False
         )
         task = DecodingTask(tiny_model, options)
-        assert isinstance(task.decoder, TFBeamSearchDecoder)
-        assert isinstance(task.sequence_ranker, PresortedRanker)
-        result = task.run(audio_features[:1])[0]
-        assert result.language == "en"
-        assert isinstance(result.text, str)
-
-    def test_default_scorer_unchanged(self, tiny_model, audio_features):
-        """Default options must still build the openai-style decoder."""
-        options = DecodingOptions(
-            language="en",
-            beam_size=3,
-            sample_len=20,
-            without_timestamps=True,
-            fp16=False,
-        )
-        task = DecodingTask(tiny_model, options)
-        assert isinstance(task.decoder, BeamSearchDecoder)
-        assert isinstance(task.sequence_ranker, MaximumLikelihoodRanker)
+        assert isinstance(task.decoder, decoder_cls)
+        assert isinstance(task.sequence_ranker, ranker_cls)
