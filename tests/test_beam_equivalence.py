@@ -1,11 +1,7 @@
-"""Equivalence tests: OpenAI torch reference vs the MLX dict-based decoder.
+"""Equivalence tests: OpenAI's torch BeamSearchDecoder vs the MLX BeamSearchDecoder.
 
-Generates logits as numpy arrays, feeds identical inputs to all three
-implementations, and compares outputs at each decoding step against the
-torch reference (gold standard).
-
-Run with:
-    pytest test_beam_search_equivalence.py -v
+Generates logits as numpy arrays, feeds identical inputs to both decoders, and
+compares outputs at each decoding step against the torch reference (gold standard).
 """
 
 from __future__ import annotations
@@ -17,7 +13,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor
 
-from mlx_beamwhisper.decoding import BeamSearchDecoder as DictDecoder
+from mlx_beamwhisper.decoding import BeamSearchDecoder
 
 
 # ---------------------------------------------------------------------------
@@ -315,22 +311,12 @@ def rng():
     return np.random.default_rng(42)
 
 
-MLX_DECODERS = [DictDecoder]
-MLX_DECODER_IDS = ["dict"]
-
-
-@pytest.fixture(params=MLX_DECODERS, ids=MLX_DECODER_IDS)
-def mlx_decoder_cls(request):
-    """Parametrized fixture yielding each MLX decoder class in turn."""
-    return request.param
-
-
-def _make_decoders(mlx_cls, beam_size: int, patience: float | None = None):
+def _make_decoders(beam_size: int, patience: float | None = None):
     """Create a matched torch + MLX decoder pair with mock inference."""
     torch_inf = TorchInference()
     mlx_inf = MlxInference()
     torch_dec = TorchBeamSearchDecoder(beam_size, EOT, torch_inf, patience)
-    mlx_dec = mlx_cls(beam_size, EOT, mlx_inf, patience)
+    mlx_dec = BeamSearchDecoder(beam_size, EOT, mlx_inf, patience)
     torch_dec.reset()
     mlx_dec.reset()
     return torch_dec, mlx_dec, torch_inf, mlx_inf
@@ -344,11 +330,11 @@ def _make_decoders(mlx_cls, beam_size: int, patience: float | None = None):
 class TestSingleStepEquivalence:
     """Feed identical inputs for one step and compare surviving beams."""
 
-    def test_single_audio_beam3(self, rng, mlx_decoder_cls):
+    def test_single_audio_beam3(self, rng):
         beam_size = 3
         n_batch = 1 * beam_size
 
-        torch_dec, mlx_dec, _, _ = _make_decoders(mlx_decoder_cls, beam_size)
+        torch_dec, mlx_dec, _, _ = _make_decoders(beam_size)
 
         tokens_np = np.tile(PREFIX, (n_batch, 1)).astype(np.int32)
         logits_np = make_logits_np(rng, n_batch)
@@ -363,11 +349,11 @@ class TestSingleStepEquivalence:
         )
         np.testing.assert_allclose(t_lp, m_lp, atol=1e-5, err_msg="sum_logprobs differ")
 
-    def test_two_audios_beam2(self, rng, mlx_decoder_cls):
+    def test_two_audios_beam2(self, rng):
         beam_size = 2
         n_batch = 2 * beam_size
 
-        torch_dec, mlx_dec, _, _ = _make_decoders(mlx_decoder_cls, beam_size)
+        torch_dec, mlx_dec, _, _ = _make_decoders(beam_size)
 
         tokens_np = np.tile(PREFIX, (n_batch, 1)).astype(np.int32)
         logits_np = make_logits_np(rng, n_batch)
@@ -384,14 +370,12 @@ class TestSingleStepEquivalence:
 class TestMultiStepEquivalence:
     """Run several steps with pre-scripted logits, compare at each step."""
 
-    def test_three_steps_beam3(self, rng, mlx_decoder_cls):
+    def test_three_steps_beam3(self, rng):
         beam_size = 3
         n_batch = 1 * beam_size
         n_steps = 3
 
-        torch_dec, mlx_dec, torch_inf, mlx_inf = _make_decoders(
-            mlx_decoder_cls, beam_size
-        )
+        torch_dec, mlx_dec, torch_inf, mlx_inf = _make_decoders(beam_size)
         all_logits = [make_logits_np(rng, n_batch) for _ in range(n_steps)]
 
         t_tokens = np.tile(PREFIX, (n_batch, 1)).astype(np.int32)
@@ -422,14 +406,12 @@ class TestMultiStepEquivalence:
             "KV cache rearrange sequences differ"
         )
 
-    def test_five_steps_two_audios(self, rng, mlx_decoder_cls):
+    def test_five_steps_two_audios(self, rng):
         beam_size = 3
         n_batch = 2 * beam_size
         n_steps = 5
 
-        torch_dec, mlx_dec, torch_inf, mlx_inf = _make_decoders(
-            mlx_decoder_cls, beam_size
-        )
+        torch_dec, mlx_dec, torch_inf, mlx_inf = _make_decoders(beam_size)
         all_logits = [make_logits_np(rng, n_batch) for _ in range(n_steps)]
 
         t_tokens = np.tile(PREFIX, (n_batch, 1)).astype(np.int32)
@@ -458,15 +440,55 @@ class TestMultiStepEquivalence:
         assert torch_inf.rearrange_log == mlx_inf.rearrange_log
 
 
+class TestBatching:
+    """Audios decoded in one batch must not affect each other."""
+
+    def test_batch_matches_each_audio_alone(self, rng):
+        beam_size, n_audio, n_steps = 3, 2, 6
+        n_batch = n_audio * beam_size
+        all_logits = [make_logits_np(rng, n_batch) for _ in range(n_steps)]
+        # EOT wins in a few slots mid-search, so the audios finish candidates unevenly
+        all_logits[2][0, EOT] = 10.0
+        all_logits[3][beam_size + 1, EOT] = 10.0
+        all_logits[4][1, EOT] = 10.0
+
+        def decode(rows: slice) -> dict[int, dict[tuple[int, ...], float]]:
+            decoder = BeamSearchDecoder(beam_size, EOT, MlxInference(), None)
+            decoder.reset()
+            tokens = np.tile(PREFIX, (rows.stop - rows.start, 1)).astype(np.int32)
+            lp = np.zeros(len(tokens), dtype=np.float32)
+            for logits_np in all_logits:
+                tokens, _, lp = run_mlx_step(decoder, tokens, logits_np[rows], lp)
+            n = len(tokens) // beam_size
+            fin_tok, fin_sc = decoder.finalize(
+                mx.array(tokens.reshape(n, beam_size, -1)),
+                mx.array(lp.reshape(n, beam_size)),
+            )
+            mx.eval(fin_tok, fin_sc)
+            return {
+                i: extract_finalize_results(
+                    np.array(fin_tok), np.array(fin_sc), i, from_torch=False
+                )
+                for i in range(n)
+            }
+
+        batched = decode(slice(0, n_batch))
+        for i in range(n_audio):
+            (alone,) = decode(slice(i * beam_size, (i + 1) * beam_size)).values()
+            assert batched[i].keys() == alone.keys(), f"Audio {i}: sequences differ"
+            for seq, score in alone.items():
+                np.testing.assert_allclose(batched[i][seq], score, atol=1e-6)
+
+
 class TestEotHandling:
     """Verify EOT freezing and early completion."""
 
-    def test_eot_mid_sequence(self, rng, mlx_decoder_cls):
+    def test_eot_mid_sequence(self, rng):
         """Force EOT on one beam at step 1, verify frozen afterward."""
         beam_size = 3
         n_batch = 1 * beam_size
 
-        torch_dec, mlx_dec, _, _ = _make_decoders(mlx_decoder_cls, beam_size)
+        torch_dec, mlx_dec, _, _ = _make_decoders(beam_size)
 
         t_tokens = np.tile(PREFIX, (n_batch, 1)).astype(np.int32)
         m_tokens = t_tokens.copy()
@@ -495,7 +517,7 @@ class TestEotHandling:
             np.testing.assert_array_equal(t_tokens[:, -1], m_tokens[:, -1])
             np.testing.assert_allclose(t_lp, m_lp, atol=1e-5)
 
-    def test_all_beams_eot_immediately(self, rng, mlx_decoder_cls):
+    def test_all_beams_eot_immediately(self, rng):
         """All beams emit EOT on step 0.
 
         When all beams share an identical prefix (as at step 0), the dict-based
@@ -510,7 +532,7 @@ class TestEotHandling:
         beam_size = 3
         n_batch = 1 * beam_size
 
-        torch_dec, mlx_dec, _, _ = _make_decoders(mlx_decoder_cls, beam_size)
+        torch_dec, mlx_dec, _, _ = _make_decoders(beam_size)
 
         tokens_np = np.tile(PREFIX, (n_batch, 1)).astype(np.int32)
         spikes = {(b, EOT): 100.0 for b in range(n_batch)}
@@ -542,14 +564,13 @@ class TestFinalize:
     def _run_to_finalize(
         self,
         rng,
-        mlx_cls,
         beam_size: int,
         n_audio: int,
         n_steps: int,
         patience: float | None = None,
     ):
         n_batch = n_audio * beam_size
-        torch_dec, mlx_dec, _, _ = _make_decoders(mlx_cls, beam_size, patience)
+        torch_dec, mlx_dec, _, _ = _make_decoders(beam_size, patience)
 
         all_logits = [make_logits_np(rng, n_batch) for _ in range(n_steps)]
 
@@ -582,17 +603,17 @@ class TestFinalize:
 
         return (t_fin_tok, t_fin_sc), (m_fin_tok_np, m_fin_sc_np)
 
-    def test_finalize_no_eot_during_search(self, rng, mlx_decoder_cls):
+    def test_finalize_no_eot_during_search(self, rng):
         """No beam finishes during search — finalize must drain all beams."""
         (t_tok, t_sc), (m_tok, m_sc) = self._run_to_finalize(
-            rng, mlx_decoder_cls, beam_size=3, n_audio=1, n_steps=3
+            rng, beam_size=3, n_audio=1, n_steps=3
         )
 
         assert_finalize_match(t_tok, t_sc, m_tok, m_sc, audio_idx=0)
 
-    def test_finalize_two_audios(self, rng, mlx_decoder_cls):
+    def test_finalize_two_audios(self, rng):
         (t_tok, t_sc), (m_tok, m_sc) = self._run_to_finalize(
-            rng, mlx_decoder_cls, beam_size=2, n_audio=2, n_steps=4
+            rng, beam_size=2, n_audio=2, n_steps=4
         )
 
         for i in range(2):
@@ -602,13 +623,11 @@ class TestFinalize:
 class TestPatience:
     """Verify patience > 1 accumulates more candidates before completing."""
 
-    def test_patience_2_delays_completion(self, rng, mlx_decoder_cls):
+    def test_patience_2_delays_completion(self, rng):
         beam_size = 2
         n_batch = 1 * beam_size
 
-        torch_dec, mlx_dec, _, _ = _make_decoders(
-            mlx_decoder_cls, beam_size, patience=2.0
-        )
+        torch_dec, mlx_dec, _, _ = _make_decoders(beam_size, patience=2.0)
         assert torch_dec.max_candidates == 4
         assert mlx_dec.max_candidates == 4
 
@@ -628,8 +647,8 @@ class TestPatience:
 class TestBeamSizeOne:
     """beam_size=1 should degenerate to greedy-like behavior."""
 
-    def test_matches_argmax(self, rng, mlx_decoder_cls):
-        torch_dec, mlx_dec, _, _ = _make_decoders(mlx_decoder_cls, beam_size=1)
+    def test_matches_argmax(self, rng):
+        torch_dec, mlx_dec, _, _ = _make_decoders(beam_size=1)
 
         tokens_np = np.array([PREFIX], dtype=np.int32)
         logits_np = make_logits_np(rng, 1)
@@ -645,14 +664,12 @@ class TestBeamSizeOne:
 class TestKvCacheRearrangement:
     """Verify identical KV cache rearrangements across multiple steps."""
 
-    def test_rearrange_log_matches(self, rng, mlx_decoder_cls):
+    def test_rearrange_log_matches(self, rng):
         beam_size = 3
         n_batch = 1 * beam_size
         n_steps = 5
 
-        torch_dec, mlx_dec, torch_inf, mlx_inf = _make_decoders(
-            mlx_decoder_cls, beam_size
-        )
+        torch_dec, mlx_dec, torch_inf, mlx_inf = _make_decoders(beam_size)
         all_logits = [make_logits_np(rng, n_batch) for _ in range(n_steps)]
 
         t_tokens = np.tile(PREFIX, (n_batch, 1)).astype(np.int32)
@@ -676,13 +693,13 @@ class TestKvCacheRearrangement:
 class TestFullSequenceReconstruction:
     """After multi-step decoding + finalize, verify full sequences match."""
 
-    def test_sequences_match_after_forced_eot(self, rng, mlx_decoder_cls):
+    def test_sequences_match_after_forced_eot(self, rng):
         """Force EOT on one beam mid-search, then finalize."""
         beam_size = 3
         n_audio = 1
         n_batch = n_audio * beam_size
 
-        torch_dec, mlx_dec, _, _ = _make_decoders(mlx_decoder_cls, beam_size)
+        torch_dec, mlx_dec, _, _ = _make_decoders(beam_size)
 
         t_tokens = np.tile(PREFIX, (n_batch, 1)).astype(np.int32)
         m_tokens = t_tokens.copy()
