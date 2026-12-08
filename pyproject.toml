@@ -24,12 +24,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    # Upstream mlx-whisper provides the model, audio, tokenizer, timing and
-    # writers; this package only adds its decoding/transcribe changes on top.
-    # Pinned exactly: the overlay subclasses mlx-whisper internals
-    # (decoding.DecodingTask, whisper.Whisper), so a new upstream release needs
-    # checking (tests + golden outputs) before the pin moves.
-    "mlx-whisper==0.4.3",
+    "mlx-whisper==0.4.3", # locked to ensure stability, review thoroughly before upgrading
     "mlx>=0.25",
     "numpy>=1.26",
     "tqdm>=4.66",
@@ -77,7 +72,6 @@ pythonVersion = "3.11"
 typeCheckingMode = "standard"
 
 [tool.ruff]
-# Exclude a variety of commonly ignored directories.
 exclude = [
     ".bzr",
     ".direnv",
@@ -150,47 +144,28 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [tool.ruff.lint.per-file-ignores]
-# Ignore specific rules in specific files
 "__init__.py" = ["F401"] # Allow unused imports in __init__.py
-# Tests: assert, unused fixture arguments, literal expected values, wide helper
-# signatures (incl. the ported reference decoders), and torch's `F` alias
 "tests/**/*.py" = ["S101", "ARG", "PLR2004", "PLR0917", "N812"]
-# Full-width punctuation (，！？：) is deliberate; the hallucination heuristics' numbers are
-# openai-whisper's, named in place
 "mlx_beamwhisper/transcribe.py" = ["RUF001", "PLR2004"]
 "**/migrations/*.py" = [
     "N806",
     "N815",
-] # Allow non-standard naming in migrations
+]
 
 [tool.ruff.lint.mccabe]
-# Set maximum cyclomatic complexity
 max-complexity = 10
 
 [tool.ruff.lint.isort]
-# Configure import sorting
 lines-after-imports = 2
 known-first-party = ["mlx_beamwhisper"]
 
 [tool.ruff.lint.pydocstyle]
-# Use Google-style docstrings (matches your user preference)
 convention = "google"
 
 [tool.ruff.format]
-# Like Black, use double quotes for strings.
 quote-style = "double"
-
-# Like Black, indent with spaces, rather than tabs.
 indent-style = "space"
-
-# Like Black, respect magic trailing commas.
 skip-magic-trailing-comma = false
-
-# Like Black, automatically detect the appropriate line ending.
 line-ending = "auto"
-
-# Enable auto-formatting of code examples in docstrings.
 docstring-code-format = true
-
-# Set the line length limit used when formatting code snippets in docstrings.
 docstring-code-line-length = "dynamic"
