@@ -78,7 +78,7 @@ import mlx_beamwhisper
 
 result = mlx_beamwhisper.transcribe(
     "audio.mp3",
-    path_or_hf_repo="models/mlx/large",  # path to folder containing .npz model file and config.json
+    path_or_hf_repo="models/mlx/large",  # path to folder containing model file and config.json
     language="no",  # ensures the model doesnt' try to guess your input language, defaults to en if not specified
     task="transcribe",
     temperature=0.0,
