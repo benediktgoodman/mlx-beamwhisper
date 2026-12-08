@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`beam_scorer="tf"` no longer crashes on max-length candidates:** a candidate finalized at
+  `max_length` has no EOT, as in transformers, and `DecodingTask.run` failed on it with
+  `ValueError: list.index(x): x not in list`. Such candidates are now kept whole. This happens
+  with long `condition_on_previous_text` prompts and repetition loops.
+
 ## 1.0.1
 
 First release on PyPI. Built on `mlx-whisper` 0.4.3.
