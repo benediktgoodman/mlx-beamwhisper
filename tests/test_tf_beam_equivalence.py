@@ -1195,3 +1195,29 @@ class TestWiring:
         task = DecodingTask(tiny_model, options)
         assert isinstance(task.decoder, decoder_cls)
         assert isinstance(task.sequence_ranker, ranker_cls)
+
+
+class TestMaxLengthCandidatesEndToEnd:
+    """A candidate finalized at ``max_length`` carries no EOT (as in transformers);
+    ``DecodingTask.run`` must keep it whole instead of failing on ``list.index``."""
+
+    def test_run_survives_max_length_hit(self, tiny_model, audio_features):
+        # n_text_ctx is 64: a 31-token prompt (the n_ctx // 2 - 1 cap) plus the
+        # SOT sequence leaves too few positions for sample_len steps, so every
+        # beam reaches max_length before it can emit EOT.
+        n_ctx = tiny_model.dims.n_text_ctx
+        options = DecodingOptions(
+            language="en",
+            beam_size=3,
+            beam_scorer="tf",
+            fp16=False,
+            without_timestamps=True,
+            prompt=list(range(220, 220 + n_ctx // 2)),
+        )
+        task = DecodingTask(tiny_model, options)
+        result = task.run(audio_features[:1])[0]
+
+        assert result.tokens, "max-length candidate decoded to nothing"
+        assert EOT not in result.tokens
+        assert task.sample_begin + len(result.tokens) == n_ctx
+        assert np.isfinite(result.avg_logprob)

@@ -799,8 +799,8 @@ class TFBeamSearchDecoder(TokenDecoder):
                 # The main loop can end the search (at the n_ctx // 2 step
                 # cap) while finalized slots are still free. Fill the free
                 # slots from the running beams: append EOT and normalize by
-                # the current generated length, the same treatment a
-                # max_length hit gives candidates in the pool.
+                # the current generated length. (A max_length hit in the
+                # pool is finalized without EOT; DecodingTask.run keeps it whole.)
                 gen_len = max(seq_len - self.sample_begin, 1)
                 for j in np.argsort(-sum_logprobs_np[i], kind="stable"):
                     if len(self.finished_sequences[i]) >= self.beam_size:
@@ -1178,7 +1178,12 @@ class DecodingTask(_upstream.DecodingTask):
         groups = cast("list[list[list[int]]]", candidates.tolist())
         group_scores = cast("list[list[float]]", scores.tolist())
         no_speech = cast("list[float]", no_speech_probs.tolist())
-        groups = [[t[: t.index(tokenizer.eot)] for t in g] for g in groups]
+        # a TF-scorer candidate finalized at max_length has no EOT (as in
+        # transformers): keep all of its tokens
+        groups = [
+            [t[: t.index(tokenizer.eot)] if tokenizer.eot in t else t for t in g]
+            for g in groups
+        ]
 
         # select the top-ranked sample in each group (rankers take int lists, whatever
         # upstream's annotation says)
