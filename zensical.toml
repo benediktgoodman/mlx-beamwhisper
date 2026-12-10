@@ -65,7 +65,7 @@ toggle.name = "Switch to system preference"
 
 # API reference, generated from the docstrings.
 [project.plugins.mkdocstrings.handlers.python]
-paths = ["."]
+paths = ["src"]
 inventories = [
   "https://docs.python.org/3/objects.inv",
   "https://numpy.org/doc/stable/objects.inv",
