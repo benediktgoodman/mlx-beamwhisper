@@ -5,6 +5,20 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7 # let new releases age a week (supply-chain attacks)
     groups:
       actions:
+        patterns: ["*"]
+
+  # Keeps uv.lock current, including the lint and test tools the hooks run.
+  # mlx-whisper stays pinned (==) in pyproject.toml, so it is never bumped here.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7 # let new releases age a week (supply-chain attacks)
+    groups:
+      python:
         patterns: ["*"]

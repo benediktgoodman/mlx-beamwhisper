@@ -10,10 +10,10 @@ permissions: {}
 # its dependencies) never holds the PyPI credential, the publish job runs no
 # project code, and repo write access lives in its own job.
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: read # checkout
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,8 +28,6 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match pyproject.toml version $version"
             exit 1
           fi
-      - name: Check uv.lock is in sync with pyproject.toml
-        run: uv lock --check
       - name: Extract release notes from CHANGELOG.md
         run: |
           awk -v h="## ${GITHUB_REF_NAME#v}" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
@@ -37,20 +35,23 @@ jobs:
             echo "::error::CHANGELOG.md has no '## ${GITHUB_REF_NAME#v}' section"
             exit 1
           fi
-      - run: uv build --no-sources
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dist
-          path: dist/
-          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notes
           path: notes.md
           if-no-files-found: error
 
+  # Lints, builds the dist, and tests the built wheel on every supported
+  # Python. The dist it uploads is the one published below.
+  ci:
+    # A job-level workflow call resolves from this commit, not the runner's
+    # filesystem, so the $/ syntax adds nothing; it is unproven for workflows.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read # checkout
+
   publish:
-    needs: build
+    needs: [check, ci]
     runs-on: ubuntu-latest
     environment:
       name: pypi

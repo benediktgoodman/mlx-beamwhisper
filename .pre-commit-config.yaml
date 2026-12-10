@@ -1,0 +1,47 @@
+# Local hooks run the tools pinned in uv.lock, so the hooks, CI (which runs
+# `pre-commit run --all-files`) and your editor all use the same versions.
+# Set up once with: uv sync && uv run pre-commit install
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: uv-lock-check
+        name: uv.lock is in sync with pyproject.toml
+        entry: uv lock --check
+        language: system
+        files: ^(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --no-sync ruff check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --no-sync ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: zizmor
+        name: zizmor (GitHub Actions security)
+        entry: uv run --no-sync zizmor
+        language: system
+        files: ^\.github/
+        types: [yaml]
+
+      # pre-push only: slower, and CI runs them again across the Python matrix.
+      - id: basedpyright
+        name: basedpyright
+        entry: uv run --no-sync basedpyright
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
+        stages: [pre-push]
+      - id: pytest
+        name: pytest
+        entry: uv run --locked pytest -q
+        language: system
+        always_run: true
+        pass_filenames: false
+        stages: [pre-push]
