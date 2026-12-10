@@ -4,18 +4,23 @@ on:
   push:
     tags: ["v*"]
 
+permissions: {}
+
+# Each job gets only what it needs: the build (which runs the build backend and
+# its dependencies) never holds the PyPI credential, the publish job runs no
+# project code, and repo write access lives in its own job.
 jobs:
-  pypi:
+  check:
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/mlx-beamwhisper/
     permissions:
-      contents: read
-      id-token: write  # Trusted Publishing: PyPI trusts this workflow, no token needed
+      contents: read # checkout
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tags since v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # no cache poisoning in release builds
       - name: Check the tag matches the package version
         run: |
           version="$(uv version --short)"
@@ -23,5 +28,61 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match pyproject.toml version $version"
             exit 1
           fi
-      - run: uv build
-      - run: uv publish --trusted-publishing always
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          awk -v h="## ${GITHUB_REF_NAME#v}" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no '## ${GITHUB_REF_NAME#v}' section"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+          if-no-files-found: error
+
+  # Lints, builds the dist, and tests the built wheel on every supported
+  # Python. The dist it uploads is the one published below.
+  ci:
+    # A job-level workflow call resolves from this commit, not the runner's
+    # filesystem, so the $/ syntax adds nothing; it is unproven for workflows.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read # checkout
+
+  publish:
+    needs: [check, ci]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mlx-beamwhisper/
+    permissions:
+      id-token: write # Trusted Publishing: PyPI trusts this workflow, no token needed
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      # Generates PEP 740 attestations (build provenance) by default.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md
