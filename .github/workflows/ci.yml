@@ -102,6 +102,10 @@ jobs:
           # Only 3.11: numpy 1.26 has no wheels for 3.13+.
           - python: "3.11"
             lowest: true
+    env:
+      # Overrides .python-version (3.14) for every uv command in the job, so
+      # `uv run` asks for the same Python the venv was built with.
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,18 +117,18 @@ jobs:
           path: dist/
       - name: Install the dependencies, without the project
         env:
-          PYTHON: ${{ matrix.python }}
           # Scheduled runs ignore uv.lock and take the newest releases.
           RESOLUTION: ${{ matrix.lowest && '--resolution=lowest-direct' || github.event_name == 'schedule' && '--upgrade' || '--locked' }}
-        run: uv sync "$RESOLUTION" --python "$PYTHON" --no-install-project --no-dev --group test
+        run: uv sync "$RESOLUTION" --no-install-project --no-dev --group test
       - name: Install the wheel
         run: uv pip install --python .venv dist/*.whl
-      - name: Check the installed wheel is what gets imported
+      - name: Check the installed wheel is what gets imported, on the matrix Python
         run: |
           uv run --no-sync python -c '
-          import sys, mlx_beamwhisper as m
-          print(m.__file__)
-          sys.exit("/site-packages/" not in m.__file__)'
+          import os, platform, sys, mlx_beamwhisper as m
+          print(platform.python_version(), m.__file__)
+          sys.exit("/site-packages/" not in m.__file__
+                   or not platform.python_version().startswith(os.environ["UV_PYTHON"] + "."))'
       - run: uv run --no-sync mlx-beamwhisper --help
       - run: uv run --no-sync mlx-beamwhisper-convert --help
       - run: uv run --no-sync pytest
