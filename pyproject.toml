@@ -1,6 +1,6 @@
 [project]
 name = "mlx-beamwhisper"
-version = "1.0.2"
+version = "1.0.3"
 description = "Whisper speech recognition on Apple silicon (MLX), with working beam search and long-form decoding"
 readme = "README.md"
 requires-python = ">=3.11"
