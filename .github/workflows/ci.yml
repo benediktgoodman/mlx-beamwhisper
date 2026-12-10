@@ -92,7 +92,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.13", "3.14"]
+        # macOS arm64 runners are scarce, so PRs test only the oldest and newest
+        # Python. Everything else (main, the weekly run, releases via
+        # workflow_call) tests every supported version.
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11", "3.14"]' || '["3.11", "3.12", "3.13", "3.14"]') }}
         lowest: [false]
         include:
           # The lowest versions pyproject.toml allows for direct dependencies.
