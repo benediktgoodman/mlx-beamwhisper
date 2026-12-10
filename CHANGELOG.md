@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.2
+
 ### Fixed
 
 - **`beam_scorer="tf"` no longer crashes on max-length candidates:** a candidate finalized at

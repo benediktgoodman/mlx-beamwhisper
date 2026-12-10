@@ -48,18 +48,32 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["mlx_beamwhisper"]
+packages = ["src/mlx_beamwhisper"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/mlx_beamwhisper", "/README.md", "/LICENSE"]
+include = ["/src", "/README.md", "/LICENSE"]
 
 [dependency-groups]
+# CI installs only the group each job needs; dev pulls them all in locally.
 dev = [
-    "basedpyright>=1.31",
+    { include-group = "test" },
+    { include-group = "lint" },
+    { include-group = "dist-check" },
     "memray>=1.19.1",
-    "pytest>=9.0.2",
-    "ruff>=0.17.6",
     "scalene>=2.1.4",
+]
+test = [
+    "pytest>=9.0.2",
+]
+lint = [
+    "basedpyright>=1.31",
+    "pre-commit>=4.7.0",
+    "ruff>=0.17.6",
+    "zizmor>=1.33.1",
+]
+dist-check = [
+    "check-wheel-contents>=0.6.3",
+    "twine>=7.0.0",
 ]
 docs = [
     "mkdocstrings-python>=2.0.11",
@@ -67,7 +81,7 @@ docs = [
 ]
 
 [tool.basedpyright]
-include = ["mlx_beamwhisper"]
+include = ["src"]
 pythonVersion = "3.11"
 typeCheckingMode = "standard"
 
@@ -146,7 +160,7 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"] # Allow unused imports in __init__.py
 "tests/**/*.py" = ["S101", "ARG", "PLR2004", "PLR0917", "N812"]
-"mlx_beamwhisper/transcribe.py" = ["RUF001", "PLR2004"]
+"src/mlx_beamwhisper/transcribe.py" = ["RUF001", "PLR2004"]
 "**/migrations/*.py" = [
     "N806",
     "N815",
@@ -163,6 +177,7 @@ known-first-party = ["mlx_beamwhisper"]
 convention = "google"
 
 [tool.ruff.format]
+exclude = ["*.md"] # doc samples keep their hand-aligned comments
 quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
