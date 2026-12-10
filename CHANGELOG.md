@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## 1.0.3
+
+### Changed
+
+- **Tested before publishing:** a release is published only after its wheel passes the test
+  suite on Apple silicon with Python 3.11, 3.12, 3.13 and 3.14. A second run on Python 3.11
+  uses the lowest versions of the direct dependencies that `pyproject.toml` allows. The file
+  uploaded to PyPI is the same one that was tested.
+- **Source layout:** the package moved to `src/mlx_beamwhisper/`. The installed package is
+  unchanged. Only the sdist layout differs.
+
+### Internal
+
+- **CI on pull requests and `main`:** runs lint (ruff, zizmor), type checks (basedpyright), a
+  docs build, and the wheel tests above. A weekly run tests against the newest dependency
+  releases instead of `uv.lock`.
+- **pre-commit hooks:** on commit: `uv.lock` check, ruff and zizmor. On push: basedpyright and
+  pytest. Install with `uv run pre-commit install`.
+- **Dependabot** now also updates `uv.lock`. New releases of actions and packages must be at
+  least 7 days old before Dependabot proposes them.
 
 ## 1.0.2
 
