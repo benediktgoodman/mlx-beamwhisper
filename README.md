@@ -6,21 +6,6 @@ Speech recognition with Whisper in MLX with functioning beam-search, and multipl
 
 ### Setup
 
-Install [`ffmpeg`](https://ffmpeg.org/) and make sure the `ffmpeg` command is in
-your `PATH`:
-
-```zsh
-# on macOS using Homebrew (https://brew.sh/)
-brew install ffmpeg
-ffmpeg -version # check installed version
-```
-
-ffmpeg is only needed to decode audio files. When you pass a file path to
-`transcribe()` (or use the `mlx-beamwhisper` CLI), the pinned `mlx-whisper`
-dependency shells out to the `ffmpeg` binary to load the file and resample it
-to 16 kHz mono. Passing an already-decoded 16 kHz mono waveform
-(`np.ndarray` or `mx.array`) instead of a path does not require ffmpeg.
-
 Install the package from PyPI (Python 3.11+, Apple silicon):
 
 ```sh

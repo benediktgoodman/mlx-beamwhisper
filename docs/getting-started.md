@@ -1,21 +1,5 @@
 # Getting started
 
-## Install ffmpeg
-
-To read an audio file, mlx-beamwhisper runs the `ffmpeg` binary through the `mlx-whisper`
-dependency. ffmpeg decodes the file and resamples it to 16 kHz mono. It has to be on your
-`PATH`:
-
-```sh
-brew install ffmpeg
-ffmpeg -version
-```
-
-!!! tip "No ffmpeg needed for waveforms"
-
-    If you pass an already-decoded 16 kHz mono waveform (`np.ndarray` or `mx.array`) instead of
-    a path, ffmpeg is never called.
-
 ## Install the package
 
 ```sh
@@ -24,7 +8,6 @@ pip install mlx-beamwhisper
 uv add mlx-beamwhisper
 ```
 
-You need Python 3.11+ on Apple silicon.
 
 ## Your first transcription
 

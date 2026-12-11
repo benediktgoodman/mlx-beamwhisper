@@ -52,8 +52,7 @@ pip install mlx-beamwhisper
 uv add mlx-beamwhisper
 ```
 
-You need Python 3.11+ on Apple silicon. To read audio files you also need
-[ffmpeg](getting-started.md#install-ffmpeg).
+You need Python 3.11+ on Apple silicon.
 
 ## Transcribe
 

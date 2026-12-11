@@ -35,7 +35,6 @@ from mlx_whisper.audio import (
     N_FRAMES,
     N_SAMPLES,
     SAMPLE_RATE,
-    log_mel_spectrogram,
     pad_or_trim,
 )
 from mlx_whisper.timing import add_word_timestamps
@@ -43,6 +42,7 @@ from mlx_whisper.tokenizer import LANGUAGES, get_tokenizer
 from mlx_whisper.transcribe import _format_timestamp
 from pydantic import BaseModel, ConfigDict, Field, validate_call
 
+from .audio import log_mel_spectrogram
 from .chunked import transcribe_chunked
 from .decoding import DecodingOptions, DecodingResult
 from .load_models import load_model
@@ -797,7 +797,7 @@ def transcribe(
     model = get_model(path_or_hf_repo, dtype)
 
     mel = log_mel_spectrogram(
-        audio,  # pyright: ignore[reportArgumentType]  (upstream takes mx.array too)
+        audio,
         n_mels=model.dims.n_mels,
         padding=N_SAMPLES,
     )
