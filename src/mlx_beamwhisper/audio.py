@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING
 import av
 import mlx.core as mx
 import numpy as np
-from av.audio.stream import AudioStream
 from av.error import FFmpegError, InvalidDataError
+from av.stream import Disposition
 from mlx_whisper import audio as _upstream
 from mlx_whisper.audio import (  # noqa: F401  (re-exported, unchanged upstream)
     CHUNK_LENGTH,
@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from typing import BinaryIO
 
     from av.audio.frame import AudioFrame
+    from av.audio.stream import AudioStream
     from av.container import InputContainer
 
 
@@ -79,8 +80,8 @@ def load_audio(
     chunks: list[np.ndarray] = []
     try:
         with av.open(source, "r") as container:
-            stream = container.streams.best("audio")
-            if not isinstance(stream, AudioStream):
+            stream = _cli_stream(container)
+            if stream is None:
                 raise RuntimeError(
                     f"Failed to load audio: no audio stream in {source!r}"
                 )
@@ -104,6 +105,20 @@ def load_audio(
 
     samples = np.concatenate(chunks) if chunks else np.zeros(0, np.int16)
     return mx.array(samples).astype(mx.float32) / 32768.0
+
+
+def _cli_stream(container: InputContainer) -> AudioStream | None:
+    """The audio stream the ffmpeg CLI picks: the one marked default, else the one with the
+    most channels, the first on a tie (``map_auto_audio`` in FFmpeg's fftools). PyAV's
+    ``streams.best`` differs: without a default it picks by bitrate."""
+    return max(
+        container.streams.audio,
+        key=lambda s: (
+            bool(s.disposition & Disposition.default),
+            s.codec_context.layout.nb_channels,
+        ),
+        default=None,
+    )
 
 
 def _decode(container: InputContainer, stream: AudioStream) -> Iterator[AudioFrame]:

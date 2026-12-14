@@ -28,6 +28,8 @@
   pytest. Install with `uv run pre-commit install`.
 - **Dependabot** now also updates `uv.lock`. New releases of actions and packages must be at
   least 7 days old before Dependabot proposes them.
+- **Audio decoding tests** compare PyAV's output with the ffmpeg CLI's, using the ffmpeg
+  binary from `imageio-ffmpeg` (test dependency group), so they also run in CI.
 
 ## 1.0.2
 
