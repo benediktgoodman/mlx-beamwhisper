@@ -31,7 +31,7 @@ dependencies = [
     "huggingface_hub>=0.23",
     "pydantic>=2.7",
     "click>=8.1",
-    "av>=14",
+    "av>=14.1", # Stream.disposition
 ]
 
 [project.urls]
@@ -64,6 +64,7 @@ dev = [
     "scalene>=2.1.4",
 ]
 test = [
+    "imageio-ffmpeg>=0.8.2", # an ffmpeg CLI binary that tests/test_audio.py compares against
     "pytest>=9.0.2",
 ]
 lint = [
