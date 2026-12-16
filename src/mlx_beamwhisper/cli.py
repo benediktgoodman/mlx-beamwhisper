@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 from mlx_whisper import cli as _cli
 
+from . import audio
 from .transcribe import transcribe
 
 
@@ -90,9 +91,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    # upstream's main() calls the build_parser and transcribe of its own module
+    # upstream's main() calls the build_parser, transcribe and audio (for `-`, stdin) of
+    # its own module
     _cli.build_parser = build_parser
     _cli.transcribe = transcribe
+    _cli.audio = audio
     _cli.main()
 
 

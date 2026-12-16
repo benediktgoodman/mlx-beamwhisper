@@ -4,6 +4,14 @@
 
 ### Changed
 
+- **No ffmpeg install needed:** audio files are decoded with PyAV (new dependency `av`),
+  whose wheels bundle FFmpeg's libraries, instead of by running the `ffmpeg` binary. This
+  covers `transcribe()` given a path and the CLI, including `-` for stdin. The waveform
+  matches the ffmpeg CLI's to within one 16-bit step on WAV, FLAC, MP3 and Opus.
+  `mlx_beamwhisper.audio` is now this package's module: it re-exports upstream's, and its
+  `load_audio` also takes path-like and binary file objects. Audio piped to `-` that can't be
+  read from a stream (such as an MP4 with its index at the end) now raises an error instead
+  of transcribing silence.
 - **Tested before publishing:** a release is published only after its wheel passes the test
   suite on Apple silicon with Python 3.11, 3.12, 3.13 and 3.14. A second run on Python 3.11
   uses the lowest versions of the direct dependencies that `pyproject.toml` allows. The file
@@ -20,6 +28,8 @@
   pytest. Install with `uv run pre-commit install`.
 - **Dependabot** now also updates `uv.lock`. New releases of actions and packages must be at
   least 7 days old before Dependabot proposes them.
+- **Audio decoding tests** compare PyAV's output with the ffmpeg CLI's, using the ffmpeg
+  binary from `imageio-ffmpeg` (test dependency group), so they also run in CI.
 
 ## 1.0.2
 
