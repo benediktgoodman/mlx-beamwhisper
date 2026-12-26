@@ -189,4 +189,11 @@ The `transcribe` function returns a dictionary with:
 | `segments` | `List[dict]` | Segment-level details (timestamps, text, tokens, metadata) |
 | `language` | `str` | Detected language code (if `language` not specified) |
 
+### License
+
+[MITNC-1.1](LICENSE) (MIT + No Capture License) — source-available, not OSI open
+source. Free to use, copy, modify, and distribute, but text and data mining
+rights are reserved against entities that train foundation models on third-party
+works while restricting research or gating capabilities.
+
 [^1]: Refer to the [arXiv paper](https://arxiv.org/abs/2212.04356), [blog post](https://openai.com/research/whisper), and [code](https://github.com/openai/whisper) for more details.
