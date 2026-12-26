@@ -5,7 +5,7 @@ site_url = "https://benediktgoodman.github.io/mlx-beamwhisper/"
 repo_url = "https://github.com/benediktgoodman/mlx-beamwhisper"
 repo_name = "benediktgoodman/mlx-beamwhisper"
 edit_uri = "edit/main/docs/"
-copyright = "MIT License"
+copyright = "MITNC-1.1"
 
 nav = [
   { "Home" = "index.md" },

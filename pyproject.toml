@@ -4,7 +4,7 @@ version = "1.0.3"
 description = "Whisper speech recognition on Apple silicon (MLX), with working beam search and long-form decoding"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "LicenseRef-MITNC-1.1"
 license-files = ["LICENSE"]
 authors = [{ name = "Benedikt Goodman" }]
 keywords = ["whisper", "mlx", "speech-recognition", "asr", "beam-search", "apple-silicon"]
