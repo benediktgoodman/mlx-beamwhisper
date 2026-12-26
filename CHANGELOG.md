@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **License: MIT → MITNC-1.1** (MIT + No Capture License). Text and data mining
+  rights are expressly reserved against entities that train foundation models on
+  third-party works while restricting research access or gating capabilities.
+  This is a source-available license, not OSI open source. See `LICENSE` for the
+  full text.
+
 ## 1.0.3
 
 ### Changed
